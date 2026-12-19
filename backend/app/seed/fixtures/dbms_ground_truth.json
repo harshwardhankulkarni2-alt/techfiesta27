@@ -1,0 +1,44 @@
+[
+  {
+    "q_no": "Q1(a)",
+    "text": "Design an ER diagram and relational schema for a hospital system.",
+    "max_marks": 10,
+    "bloom_level": 6,
+    "co_code": "CO1"
+  },
+  {
+    "q_no": "Q1(b)",
+    "text": "Write SQL queries using inner joins, subqueries and aggregates.",
+    "max_marks": 10,
+    "bloom_level": 3,
+    "co_code": "CO2"
+  },
+  {
+    "q_no": "Q2(a)",
+    "text": "Decompose the given relation using functional dependencies up to BCNF.",
+    "max_marks": 10,
+    "bloom_level": 3,
+    "co_code": "CO3"
+  },
+  {
+    "q_no": "Q2(b)",
+    "text": "Analyze transaction schedules for conflict serializability and recoverability.",
+    "max_marks": 15,
+    "bloom_level": 4,
+    "co_code": "CO4"
+  },
+  {
+    "q_no": "Q3(a)",
+    "text": "Evaluate concurrency control using two-phase locking and deadlock handling.",
+    "max_marks": 15,
+    "bloom_level": 5,
+    "co_code": "CO4"
+  },
+  {
+    "q_no": "Q3(b)",
+    "text": "Explain when to choose NoSQL databases over relational databases.",
+    "max_marks": 10,
+    "bloom_level": 2,
+    "co_code": "CO5"
+  }
+]

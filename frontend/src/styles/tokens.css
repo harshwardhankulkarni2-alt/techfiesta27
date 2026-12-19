@@ -1,0 +1,100 @@
+:root {
+  /* Paper & Ink */
+  --paper: #faf8f3;
+  --surface: #ffffff;
+  --surface-hover: #f4f1ea;
+  --ink: #1b1f2a;
+  --ink-soft: #4a5160;
+  --ink-faint: #7b8190;
+  --rule: #ddd7ca;
+  --rule-strong: #b9b09c;
+
+  /* Institutional Accents */
+  --navy: #17253f;
+  --navy-soft: #223557;
+  --maroon: #7b1e2b;
+  --gold: #a8801f;
+
+  /* Role strip accents */
+  --role-admin: #17253f;
+  --role-hod: #1f5f5b;
+  --role-teacher: #7b1e2b;
+
+  /* Semantic Status */
+  --ok: #2f6b4f;
+  --warn: #b26a00;
+  --bad: #a12a2a;
+  --info: #2c5c8a;
+
+  /* Attainment Level Scale (0-3) */
+  --level-0: #a12a2a;
+  --level-1: #d08a2e;
+  --level-2: #7fa05a;
+  --level-3: #2f6b4f;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Source Serif 4", Georgia, serif;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.label-caps {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--surface);
+}
+
+.ledger-table th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1.5px solid var(--rule-strong);
+  background-color: var(--surface);
+}
+
+.ledger-table td {
+  padding: 10px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.ledger-table tbody tr:hover {
+  background-color: var(--surface-hover);
+}
+
