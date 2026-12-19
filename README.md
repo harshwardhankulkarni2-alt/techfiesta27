@@ -7,13 +7,13 @@
 **Intelligent Outcome-Based Education (OBE) & CO–PO–PSO Analytics Platform**
 *Techfiesta'27 · Team BugMafias (ID 33) · Problem Statement **EE-04***
 
-![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-17253F?style=flat-square&logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-18-17253F?style=flat-square&logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-17253F?style=flat-square&logo=typescript&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-7B1E2B?style=flat-square&logo=postgresql&logoColor=white)
-![Gemini](https://img.shields.io/badge/AI-Gemini%20%2B%20Offline%20Fallback-7B1E2B?style=flat-square)
-![Docker](https://img.shields.io/badge/Docker-Compose-17253F?style=flat-square&logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-18%20Passing-2E6F40?style=flat-square)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-1D4ED8?style=flat-square&labelColor=0F2942&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-0284C7?style=flat-square&labelColor=0F2942&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-2563EB?style=flat-square&labelColor=0F2942&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-0369A1?style=flat-square&labelColor=0F2942&logo=postgresql&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Gemini%20%2B%20Offline%20Fallback-3B82F6?style=flat-square&labelColor=0F2942)
+![Docker](https://img.shields.io/badge/Docker-Compose-0EA5E9?style=flat-square&labelColor=0F2942&logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-18%20Passing-1E40AF?style=flat-square&labelColor=0F2942)
 
 ---
 
@@ -67,6 +67,22 @@ flowchart LR
     API --> DB
     PARSE --> VOL
     AI --> VOL
+
+    style Client fill:#0F233D,stroke:#3B82F6,stroke-width:2px,color:#E0F2FE
+    style Server fill:#0F233D,stroke:#38BDF8,stroke-width:2px,color:#E0F2FE
+    style Data fill:#0F233D,stroke:#60A5FA,stroke-width:2px,color:#E0F2FE
+
+    style UI fill:#17355C,stroke:#60A5FA,stroke-width:1.5px,color:#F0F9FF
+    style NGX fill:#17355C,stroke:#60A5FA,stroke-width:1.5px,color:#F0F9FF
+    style API fill:#1E4273,stroke:#38BDF8,stroke-width:1.5px,color:#F0F9FF
+    style PARSE fill:#17355C,stroke:#3B82F6,stroke-width:1.5px,color:#F0F9FF
+    style ENG fill:#17355C,stroke:#3B82F6,stroke-width:1.5px,color:#F0F9FF
+    style AI fill:#17355C,stroke:#3B82F6,stroke-width:1.5px,color:#F0F9FF
+    style REP fill:#17355C,stroke:#3B82F6,stroke-width:1.5px,color:#F0F9FF
+    style DB fill:#1E3A8A,stroke:#60A5FA,stroke-width:1.5px,color:#F0F9FF
+    style VOL fill:#17355C,stroke:#60A5FA,stroke-width:1.5px,color:#F0F9FF
+
+    linkStyle default stroke:#60A5FA,stroke-width:1.5px
 ```
 
 ---
