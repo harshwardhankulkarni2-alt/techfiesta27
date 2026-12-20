@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,25 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "postgresql+psycopg://poorna:poorna@db:5432/poorna"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: object) -> object:
+        if isinstance(value, str):
+            raw = value.strip()
+            if raw.startswith("postgres://"):
+                return "postgresql+psycopg://" + raw[len("postgres://") :]
+            if raw.startswith("postgresql://"):
+                return "postgresql+psycopg://" + raw[len("postgresql://") :]
+            return raw
+        return value
+
+    @field_validator("frontend_url", mode="before")
+    @classmethod
+    def _normalize_frontend_url(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().rstrip("/")
+        return value
 
     # AI
     gemini_api_key: str = ""
