@@ -79,6 +79,24 @@ export function SourceBadge({ source }: { source: string }) {
   );
 }
 
+export function AiStatusBadge({ liveAvailable }: { liveAvailable: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium border rounded-sm whitespace-nowrap ${
+        liveAvailable
+          ? "bg-[#eaf2ed] text-ok border-ok/35"
+          : "bg-[#faf4e4] text-[#6d5110] border-gold/45"
+      }`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${liveAvailable ? "bg-ok" : "bg-[#b07d1b]"}`}
+        aria-hidden="true"
+      />
+      {liveAvailable ? "Gemini Live" : "AI Offline"}
+    </span>
+  );
+}
+
 export function CoAttainmentBarChart({
   data,
   target = 2.0,

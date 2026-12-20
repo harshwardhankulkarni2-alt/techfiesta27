@@ -1,5 +1,8 @@
 """Faculty Review Gate & AI analysis endpoints (docs/04 §4, 06 §5-7)."""
 
+import threading
+import time
+import urllib.request
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -409,6 +412,38 @@ def list_ai_suggestions(
     }
 
 
+_LIVE_CHECK_TTL_SECONDS = 30.0
+_live_check_lock = threading.Lock()
+_live_check_cache: tuple[float, bool] = (0.0, False)
+
+
+def _is_gemini_live_available() -> bool:
+    """Zero-token reachability check for Gemini API with a 30s in-memory TTL cache."""
+    if settings.ai_mode != "live" or not settings.gemini_api_key:
+        return False
+    now = time.monotonic()
+    with _live_check_lock:
+        checked_at, cached_ok = _live_check_cache
+        if checked_at > 0 and (now - checked_at) < _LIVE_CHECK_TTL_SECONDS:
+            return cached_ok
+
+    ok = False
+    try:
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+            headers={"x-goog-api-key": settings.gemini_api_key},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            ok = 200 <= resp.status < 300
+    except Exception:
+        ok = False
+
+    with _live_check_lock:
+        globals()["_live_check_cache"] = (time.monotonic(), ok)
+    return ok
+
+
 @router.get("/subjects/{subject_id}/ai/status")
 def get_ai_status(
     subject_id: uuid.UUID,
@@ -423,9 +458,11 @@ def get_ai_status(
         .limit(1)
     ).scalar_one_or_none()
     cache_entries = db.execute(select(func.count(AICache.id))).scalar_one()
+    live_available = _is_gemini_live_available()
     return {
         "mode": settings.ai_mode,
         "gemini_configured": bool(settings.gemini_api_key),
+        "live_available": live_available,
         "last_source": last_call.source.value if last_call else settings.ai_mode,
         "last_error": last_call.error_message if (last_call and not last_call.success) else None,
         "cache_entries": cache_entries,

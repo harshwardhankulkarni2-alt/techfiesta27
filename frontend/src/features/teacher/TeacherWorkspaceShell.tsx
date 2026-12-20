@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 
 import { apiRequest, ApiError } from "../../api/client";
 import { AppShell } from "../../components/layout/AppShell";
-import { ConfidenceChip, SourceBadge } from "../../components/ui/AcademicWidgets";
+import { AiStatusBadge, ConfidenceChip, SourceBadge } from "../../components/ui/AcademicWidgets";
 import {
   Button,
   EmptyState,
@@ -282,10 +282,13 @@ export function TeacherWorkspaceLayout() {
   const aiStatusQuery = useQuery({
     queryKey: ["teacher-ai-status", subjectId],
     queryFn: () =>
-      apiRequest<{ mode: string; last_source: string }>(
+      apiRequest<{ mode: string; live_available: boolean; last_source: string }>(
         `/teacher/subjects/${subjectId}/ai/status`,
       ),
     enabled: Boolean(subjectId),
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const subj = wsQuery.data?.subject;
@@ -320,7 +323,9 @@ export function TeacherWorkspaceLayout() {
               </h1>
             </div>
             <div className="flex items-center gap-2">
-              {aiStatusQuery.data && <SourceBadge source={aiStatusQuery.data.last_source} />}
+              {aiStatusQuery.data && (
+                <AiStatusBadge liveAvailable={aiStatusQuery.data.live_available} />
+              )}
             </div>
           </div>
 
