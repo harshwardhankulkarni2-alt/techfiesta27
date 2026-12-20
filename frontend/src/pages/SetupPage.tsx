@@ -74,9 +74,11 @@ export function SetupPage() {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-paper">
       <div className="lg:col-span-4 bg-navy text-paper p-10 flex flex-col justify-between">
         <div>
-          <div className="w-11 h-11 rounded-full bg-maroon flex items-center justify-center font-serif font-bold text-sm border border-white/20">
-            PICT
-          </div>
+          <img
+            src="/logo.png"
+            alt="POORNA logo"
+            className="w-12 h-12 rounded-lg object-contain shrink-0"
+          />
           <h1 className="font-serif text-[30px] font-semibold text-white mt-6 leading-tight">
             First-Run Institution Setup
           </h1>

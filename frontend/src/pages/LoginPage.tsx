@@ -57,9 +57,11 @@ export function LoginPage() {
       <div className="lg:col-span-5 bg-navy text-paper p-10 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-maroon flex items-center justify-center font-serif font-bold text-xs border border-white/20">
-              PICT
-            </div>
+            <img
+              src="/logo.png"
+              alt="POORNA logo"
+              className="w-11 h-11 rounded-lg object-contain shrink-0"
+            />
             <div>
               <div className="font-serif text-lg font-semibold text-white">POORNA</div>
               <div className="text-[12px] text-white/70">Outcome-Based Education Portal</div>

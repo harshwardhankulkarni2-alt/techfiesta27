@@ -4,15 +4,17 @@ import re
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_subject_access, require_teacher
+from app.core.config import settings
 from app.core.errors import AppError
 from app.models.ai import AISuggestion
 from app.models.assessments import Enrollment, Student
@@ -37,7 +39,7 @@ from app.models.org import AcademicYear, Institution, User
 from app.models.programme import ProgramOutcome, ProgramSpecificOutcome
 from app.models.remedial import RemedialAction, RemedialOutcome
 from app.models.reports import SubjectReport
-from app.models.uploads import TeachingMaterial, ValidationError
+from app.models.uploads import TeachingMaterial, UploadBatch, ValidationError
 from app.services.attainment.engine import compute_input_fingerprint
 from app.services.attainment.loader import load_engine_inputs, load_settings_for_department
 from app.services.audit import write_audit_log
@@ -331,6 +333,19 @@ def build_subject_report_data(
     }
 
 
+def _material_file_path(batch: UploadBatch | None) -> Path | None:
+    if batch is None or not batch.stored_path:
+        return None
+    try:
+        root = Path(settings.upload_dir).resolve()
+        candidate = Path(batch.stored_path).resolve()
+        if candidate.is_relative_to(root) and candidate.exists() and candidate.is_file():
+            return candidate
+    except OSError:
+        return None
+    return None
+
+
 # ── Materials & Students lists ──
 @router.get("/subjects/{subject_id}/materials")
 def list_materials(
@@ -348,6 +363,15 @@ def list_materials(
         .scalars()
         .all()
     )
+    batch_ids = [m.upload_batch_id for m in rows]
+    batch_map = (
+        {
+            b.id: b
+            for b in db.execute(select(UploadBatch).where(UploadBatch.id.in_(batch_ids))).scalars()
+        }
+        if batch_ids
+        else {}
+    )
     return [
         {
             "id": str(m.id),
@@ -355,10 +379,73 @@ def list_materials(
             "unit_no": m.unit_no,
             "slide_count": m.slide_count,
             "chars": len(m.extracted_text or ""),
+            "original_filename": batch_map[m.upload_batch_id].original_filename
+            if m.upload_batch_id in batch_map
+            else None,
+            "mime": batch_map[m.upload_batch_id].mime if m.upload_batch_id in batch_map else None,
+            "has_file": _material_file_path(batch_map.get(m.upload_batch_id)) is not None,
             "created_at": m.created_at.isoformat(),
         }
         for m in rows
     ]
+
+
+@router.get("/materials/{material_id}")
+def get_material_detail(
+    material_id: uuid.UUID,
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> dict:
+    mat = db.get(TeachingMaterial, material_id)
+    if mat is None:
+        raise AppError("NOT_FOUND", "Material not found.", 404)
+    require_subject_access(db, subject_id=mat.subject_id, current_user=current_user)
+    batch = db.get(UploadBatch, mat.upload_batch_id)
+    return {
+        "id": str(mat.id),
+        "title": mat.title,
+        "unit_no": mat.unit_no,
+        "slide_count": mat.slide_count,
+        "extracted_text": mat.extracted_text or "",
+        "inferred_topics": mat.inferred_topics or [],
+        "inferred_bloom_levels": mat.inferred_bloom_levels or [],
+        "original_filename": batch.original_filename if batch else None,
+        "mime": batch.mime if batch else None,
+        "size_bytes": batch.size_bytes if batch else None,
+        "has_file": _material_file_path(batch) is not None,
+        "created_at": mat.created_at.isoformat(),
+    }
+
+
+@router.get("/materials/{material_id}/file")
+def get_material_file(
+    material_id: uuid.UUID,
+    download: bool = Query(default=False),
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    mat = db.get(TeachingMaterial, material_id)
+    if mat is None:
+        raise AppError("NOT_FOUND", "Material not found.", 404)
+    require_subject_access(db, subject_id=mat.subject_id, current_user=current_user)
+    batch = db.get(UploadBatch, mat.upload_batch_id)
+    file_path = _material_file_path(batch)
+    if file_path is None or batch is None:
+        raise AppError(
+            "FILE_NOT_AVAILABLE",
+            "Original file is not stored on disk for this record.",
+            404,
+        )
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", batch.original_filename or file_path.name)
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        path=file_path,
+        media_type=batch.mime or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/subjects/{subject_id}/students")

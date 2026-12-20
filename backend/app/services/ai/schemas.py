@@ -40,7 +40,7 @@ class CoPoMapOutput(BaseModel):
 
 class QuestionCoWeight(BaseModel):
     co_code: str
-    weight: float = Field(gt=0.0, le=1.0)
+    weight: float = Field(ge=0.01, le=1.0)
 
 
 class QuestionCoMapItem(BaseModel):
@@ -97,7 +97,7 @@ class RemedialIntervention(BaseModel):
 
 class RemedialOutput(BaseModel):
     co_code: str
-    interventions: list[RemedialIntervention] = Field(default_factory=list)
+    interventions: list[RemedialIntervention] = Field(min_length=1)
     probable_causes: list[str] = Field(default_factory=list)
 
 

@@ -42,6 +42,9 @@ export function HodTeachersPage() {
   const query = useQuery({
     queryKey: ["hod-teachers"],
     queryFn: () => apiRequest<TeacherListItem[]>("/hod/teachers"),
+    staleTime: 0,
+    refetchInterval: 4_000,
+    refetchOnWindowFocus: true,
   });
 
   const [open, setOpen] = useState(false);
@@ -751,6 +754,8 @@ export function HodSubjectDetailPage() {
   const teachersQuery = useQuery({
     queryKey: ["hod-teachers"],
     queryFn: () => apiRequest<TeacherListItem[]>("/hod/teachers"),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const yearsQuery = useQuery({
     queryKey: ["shared-academic-years"],
@@ -974,6 +979,8 @@ export function HodAssignmentsPage() {
   const teachersQuery = useQuery({
     queryKey: ["hod-teachers"],
     queryFn: () => apiRequest<TeacherListItem[]>("/hod/teachers"),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const yearsQuery = useQuery({
     queryKey: ["shared-academic-years"],

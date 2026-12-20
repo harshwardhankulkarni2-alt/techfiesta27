@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Trash2, Upload } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Download, ExternalLink, Eye, FileText, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { apiRequest, ApiError, type BloomLevel } from "../../api/client";
+import { apiRequest, ApiError, getStoredToken, type BloomLevel } from "../../api/client";
 import {
   Button,
   EmptyState,
@@ -559,9 +559,121 @@ export function WorkspaceMaterialsTab() {
     queryKey: ["teacher-materials", subjectId],
     queryFn: () =>
       apiRequest<
-        Array<{ id: string; title: string; unit_no: number | null; slide_count: number | null; chars: number }>
+        Array<{
+          id: string;
+          title: string;
+          unit_no: number | null;
+          slide_count: number | null;
+          chars: number;
+          original_filename: string | null;
+          mime: string | null;
+          has_file: boolean;
+        }>
       >(`/teacher/subjects/${subjectId}/materials`),
   });
+
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"file" | "text">("file");
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [loadingFile, setLoadingFile] = useState(false);
+
+  const detailQuery = useQuery({
+    queryKey: ["teacher-material-detail", viewingId],
+    queryFn: () =>
+      apiRequest<{
+        id: string;
+        title: string;
+        unit_no: number | null;
+        slide_count: number | null;
+        extracted_text: string;
+        inferred_topics: string[];
+        inferred_bloom_levels: number[];
+        original_filename: string | null;
+        mime: string | null;
+        size_bytes: number | null;
+        has_file: boolean;
+        created_at: string;
+      }>(`/teacher/materials/${viewingId}`),
+    enabled: Boolean(viewingId),
+  });
+
+  const activeMaterial = detailQuery.data;
+  const isPdf = Boolean(
+    activeMaterial?.has_file &&
+      (activeMaterial.mime === "application/pdf" ||
+        activeMaterial.original_filename?.toLowerCase().endsWith(".pdf")),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    if (!viewingId || !activeMaterial?.has_file) {
+      setBlobUrl(null);
+      setLoadingFile(false);
+      return;
+    }
+
+    const loadBlob = async () => {
+      setLoadingFile(true);
+      try {
+        const token = getStoredToken();
+        const resp = await fetch(`/api/v1/teacher/materials/${viewingId}/file`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setBlobUrl(objectUrl);
+      } catch {
+        if (!cancelled) setBlobUrl(null);
+      } finally {
+        if (!cancelled) setLoadingFile(false);
+      }
+    };
+
+    void loadBlob();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [viewingId, activeMaterial?.has_file]);
+
+  const openMaterial = (id: string) => {
+    setViewingId(id);
+    setViewMode("file");
+    setBlobUrl(null);
+  };
+
+  const closeMaterial = () => {
+    setViewingId(null);
+    setBlobUrl(null);
+  };
+
+  const downloadMaterial = async (id: string, filename: string | null) => {
+    try {
+      const token = getStoredToken();
+      const resp = await fetch(`/api/v1/teacher/materials/${id}/file?download=true`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!resp.ok) {
+        pushToast("Could not download material.", "error");
+        return;
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "material";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      pushToast("Could not download material.", "error");
+    }
+  };
 
   const upload = async (file: File) => {
     const fd = new FormData();
@@ -580,7 +692,9 @@ export function WorkspaceMaterialsTab() {
   const remove = async (id: string) => {
     try {
       await apiRequest(`/teacher/materials/${id}`, { method: "DELETE" });
+      if (viewingId === id) closeMaterial();
       await qc.invalidateQueries({ queryKey: ["teacher-materials", subjectId] });
+      await qc.invalidateQueries({ queryKey: ["teacher-workspace", subjectId] });
       pushToast("Material deleted.");
     } catch (err) {
       pushToast(err instanceof ApiError ? err.message : "Delete failed.", "error");
@@ -591,7 +705,8 @@ export function WorkspaceMaterialsTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-ink-soft">
-          Upload PPTX slides or PDF handouts for teaching coverage analysis.
+          Upload PPTX slides or PDF handouts for teaching coverage analysis. Double-click any row
+          to preview it.
         </p>
         <label className="inline-flex items-center gap-2 h-9 px-3.5 text-[13px] font-medium bg-navy text-white rounded hover:bg-navy-soft cursor-pointer">
           <Upload className="w-4 h-4" /> Upload PPTX / PDF
@@ -621,26 +736,43 @@ export function WorkspaceMaterialsTab() {
                 <th>Title</th>
                 <th className="w-28">Slides / Pages</th>
                 <th className="w-32">Extracted Text</th>
-                <th className="w-20">Action</th>
+                <th className="w-24">Action</th>
               </tr>
             </thead>
             <tbody>
               {query.data.map((m) => (
-                <tr key={m.id}>
+                <tr
+                  key={m.id}
+                  onDoubleClick={() => openMaterial(m.id)}
+                  title="Double-click to view material"
+                  className="cursor-pointer select-none"
+                >
                   <td className="font-medium text-navy">{m.title}</td>
                   <td className="font-mono tabular-nums">{m.slide_count ?? "—"}</td>
                   <td className="font-mono text-[12px] text-ink-soft">
                     {m.chars.toLocaleString()} chars
                   </td>
-                  <td>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${m.title}`}
-                      onClick={() => void remove(m.id)}
-                      className="p-1 text-ink-faint hover:text-bad"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <td onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`View ${m.title}`}
+                        title="View material"
+                        onClick={() => openMaterial(m.id)}
+                        className="p-1 text-ink-soft hover:text-navy"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${m.title}`}
+                        title="Delete material"
+                        onClick={() => void remove(m.id)}
+                        className="p-1 text-ink-faint hover:text-bad"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -648,6 +780,155 @@ export function WorkspaceMaterialsTab() {
           </table>
         </div>
       )}
+
+      <Modal
+        open={Boolean(viewingId)}
+        title={activeMaterial?.title ?? "Material Preview"}
+        onClose={closeMaterial}
+        maxWidth="max-w-4xl"
+      >
+        {detailQuery.isLoading || !activeMaterial ? (
+          <div className="py-10 text-center text-[13px] text-ink-soft">Loading material…</div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-soft">
+              <div className="flex flex-wrap items-center gap-3 font-mono">
+                {activeMaterial.original_filename && (
+                  <span className="inline-flex items-center gap-1 text-ink">
+                    <FileText className="w-3.5 h-3.5 text-ink-soft" />
+                    {activeMaterial.original_filename}
+                  </span>
+                )}
+                {activeMaterial.unit_no != null && <span>Unit {activeMaterial.unit_no}</span>}
+                {activeMaterial.slide_count != null && (
+                  <span>
+                    {activeMaterial.slide_count}{" "}
+                    {isPdf ? "page(s)" : "slide(s) / page(s)"}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {isPdf && (
+                  <div className="inline-flex border border-rule-strong rounded overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("file")}
+                      className={`px-2.5 py-1 text-[12px] font-medium ${
+                        viewMode === "file" ? "bg-navy text-white" : "bg-surface text-ink-soft"
+                      }`}
+                    >
+                      Document
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("text")}
+                      className={`px-2.5 py-1 text-[12px] font-medium ${
+                        viewMode === "text" ? "bg-navy text-white" : "bg-surface text-ink-soft"
+                      }`}
+                    >
+                      Extracted Text
+                    </button>
+                  </div>
+                )}
+
+                {activeMaterial.has_file && blobUrl && (
+                  <a
+                    href={blobUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 h-8 px-2.5 text-[12px] font-medium border border-rule-strong rounded bg-surface hover:bg-surface-hover text-ink"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open
+                  </a>
+                )}
+
+                {activeMaterial.has_file && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      void downloadMaterial(activeMaterial.id, activeMaterial.original_filename)
+                    }
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {isPdf && viewMode === "file" ? (
+              loadingFile ? (
+                <div className="h-[60vh] flex items-center justify-center border border-rule rounded bg-paper text-[13px] text-ink-soft">
+                  Loading PDF preview…
+                </div>
+              ) : blobUrl ? (
+                <iframe
+                  src={blobUrl}
+                  title={activeMaterial.title}
+                  className="w-full h-[65vh] border border-rule rounded bg-white"
+                />
+              ) : (
+                <div className="p-4 border border-rule rounded bg-paper text-[13px] text-ink-soft">
+                  Could not load PDF preview. Switch to <strong>Extracted Text</strong> or click{" "}
+                  <strong>Download</strong>.
+                </div>
+              )
+            ) : (
+              <div className="space-y-3">
+                {!activeMaterial.has_file && (
+                  <div className="px-3 py-2 text-[12px] bg-[#faf4e4] border border-gold/50 text-[#6d5110] rounded">
+                    Original file is not stored on disk for this seeded sample — showing extracted
+                    text below.
+                  </div>
+                )}
+                {activeMaterial.has_file && !isPdf && (
+                  <div className="px-3 py-2 text-[12px] bg-paper border border-rule text-ink-soft rounded">
+                    Browsers cannot preview PowerPoint files inline. Showing extracted text below —
+                    use <strong>Download</strong> to open the original deck.
+                  </div>
+                )}
+
+                {activeMaterial.inferred_topics.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] uppercase tracking-wider text-ink-faint mr-1">
+                      Topics:
+                    </span>
+                    {activeMaterial.inferred_topics.map((topic) => (
+                      <span
+                        key={topic}
+                        className="px-2 py-0.5 text-[11px] bg-paper border border-rule rounded text-navy"
+                      >
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {activeMaterial.inferred_bloom_levels.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] uppercase tracking-wider text-ink-faint mr-1">
+                      Bloom levels:
+                    </span>
+                    {activeMaterial.inferred_bloom_levels.map((lvl) => (
+                      <span
+                        key={lvl}
+                        className="px-2 py-0.5 text-[11px] font-mono bg-paper border border-rule rounded text-ink-soft"
+                      >
+                        L{lvl}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="max-h-[58vh] overflow-y-auto border border-rule rounded bg-paper p-4 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+                  {activeMaterial.extracted_text || "No text could be extracted from this file."}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -53,6 +53,8 @@ export function HodDashboardPage() {
   const query = useQuery({
     queryKey: ["hod-dashboard"],
     queryFn: () => apiRequest<HodDashboardData>("/hod/dashboard"),
+    staleTime: 0,
+    refetchInterval: 5_000,
   });
 
   const d = query.data;

@@ -53,6 +53,8 @@ export function AdminDashboardPage() {
   const query = useQuery({
     queryKey: ["admin-dashboard"],
     queryFn: () => apiRequest<AdminDashboardData>("/admin/dashboard"),
+    staleTime: 0,
+    refetchInterval: 5_000,
   });
 
   const d = query.data;
@@ -466,6 +468,8 @@ export function AdminDepartmentsPage() {
   const query = useQuery({
     queryKey: ["admin-departments"],
     queryFn: () => apiRequest<DepartmentSummary[]>("/admin/departments"),
+    staleTime: 0,
+    refetchInterval: 5_000,
   });
 
   const [open, setOpen] = useState(false);
@@ -621,6 +625,8 @@ export function AdminDepartmentDetailPage() {
     queryKey: ["admin-department", id],
     queryFn: () => apiRequest<DepartmentDetail>(`/admin/departments/${id}`),
     enabled: Boolean(id),
+    staleTime: 0,
+    refetchInterval: 5_000,
   });
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -904,6 +910,8 @@ export function AdminInvitesPage() {
       const qs = p.toString();
       return apiRequest<AdminInviteListItem[]>(`/admin/invites${qs ? `?${qs}` : ""}`);
     },
+    staleTime: 0,
+    refetchInterval: 5_000,
   });
 
   const handleResend = async (id: string) => {

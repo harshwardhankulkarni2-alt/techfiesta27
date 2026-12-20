@@ -346,6 +346,8 @@ def run_analysis_tasks(
                 payload = {
                     "subject": subject.name,
                     "co_code": co.code,
+                    "co_statement": co.statement,
+                    "bloom_level": co.bloom_level,
                     "gap": float(wf.gap),
                     "severity": wf.severity.value,
                     "probable_causes": wf.probable_causes,
@@ -358,9 +360,20 @@ def run_analysis_tasks(
                     subject_id=subject.id,
                     force_mode=force_mode,
                 )
+                assert isinstance(model_out, RemedialOutput)
+                if not model_out.interventions:
+                    model_out, source, fb, model_name, _ = invoke_ai_task(
+                        db,
+                        task="remedial",
+                        input_payload=payload,
+                        user_id=user_id,
+                        subject_id=subject.id,
+                        force_mode="mock",
+                    )
+                    fb = True
+                    assert isinstance(model_out, RemedialOutput)
                 used_sources.append(source)
                 any_fallback = any_fallback or fb
-                assert isinstance(model_out, RemedialOutput)
                 for intv in model_out.interventions:
                     created_suggestions.append(
                         _stage_suggestion(

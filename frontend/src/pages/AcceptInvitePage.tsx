@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -33,6 +33,7 @@ interface InviteDetails {
 export function AcceptInvitePage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { setSession } = useAuth();
   const { pushToast } = useToast();
 
@@ -72,6 +73,13 @@ export function AcceptInvitePage() {
         }),
       });
       setSession(auth);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["hod-teachers"] }),
+        qc.invalidateQueries({ queryKey: ["hod-dashboard"] }),
+        qc.invalidateQueries({ queryKey: ["admin-departments"] }),
+        qc.invalidateQueries({ queryKey: ["admin-invites"] }),
+        qc.invalidateQueries({ queryKey: ["admin-dashboard"] }),
+      ]);
       pushToast("Account activated.");
       if (auth.user.role === "hod") {
         navigate("/hod/setup", { replace: true });
@@ -89,9 +97,11 @@ export function AcceptInvitePage() {
     <div className="min-h-screen flex items-center justify-center bg-paper p-6">
       <div className="w-full max-w-lg bg-surface border border-rule rounded p-7">
         <div className="flex items-center gap-3 pb-4 border-b border-rule">
-          <div className="w-9 h-9 rounded-full bg-maroon text-white flex items-center justify-center font-serif font-bold text-xs">
-            PICT
-          </div>
+          <img
+            src="/logo.png"
+            alt="POORNA logo"
+            className="w-10 h-10 rounded-lg object-contain shrink-0"
+          />
           <div>
             <div className="font-serif text-[20px] font-semibold text-navy">Accept Invitation</div>
             <div className="text-[12px] text-ink-faint">POORNA Account Activation</div>

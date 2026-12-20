@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -51,6 +51,52 @@ export function WorkspaceAssessmentsTab() {
     max_marks: "30",
     weight: "0.3",
   });
+
+  const [editing, setEditing] = useState<Assessment | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    type: "internal",
+    max_marks: "30",
+    weight: "0.3",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const openEdit = (a: Assessment) => {
+    setEditing(a);
+    setEditForm({
+      name: a.name,
+      type: a.type,
+      max_marks: String(Number(a.max_marks)),
+      weight: String(Number(a.weight)),
+    });
+  };
+
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setSavingEdit(true);
+    try {
+      await apiRequest<Assessment>(`/teacher/subjects/${subjectId}/assessments/${editing.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editForm.name,
+          type: editForm.type,
+          max_marks: Number(editForm.max_marks),
+          weight: Number(editForm.weight),
+        }),
+      });
+      setEditing(null);
+      await qc.invalidateQueries({ queryKey: ["teacher-assessments", subjectId] });
+      await qc.invalidateQueries({ queryKey: ["teacher-workspace", subjectId] });
+      await qc.invalidateQueries({ queryKey: ["teacher-attainment", subjectId] });
+      await qc.invalidateQueries({ queryKey: ["teacher-report", subjectId] });
+      pushToast("Assessment updated.");
+    } catch (err) {
+      pushToast(err instanceof ApiError ? err.message : "Could not update assessment.", "error");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -114,6 +160,7 @@ export function WorkspaceAssessmentsTab() {
                 <th className="w-24">Weight</th>
                 <th className="w-24">Questions</th>
                 <th className="w-28">Status</th>
+                <th className="w-20">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -130,6 +177,17 @@ export function WorkspaceAssessmentsTab() {
                   <td className="font-mono tabular-nums">{a.question_count}</td>
                   <td>
                     <StatusBadge status={a.status} />
+                  </td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${a.name}`}
+                      title="Edit assessment"
+                      onClick={() => openEdit(a)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-medium text-ink-soft hover:text-navy border border-transparent hover:border-rule rounded"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -168,7 +226,9 @@ export function WorkspaceAssessmentsTab() {
               <input
                 required
                 type="number"
+                step="any"
                 min="1"
+                max="500"
                 className={INPUT_CLS}
                 value={form.max_marks}
                 onChange={(e) => setForm((p) => ({ ...p, max_marks: e.target.value }))}
@@ -178,8 +238,8 @@ export function WorkspaceAssessmentsTab() {
               <input
                 required
                 type="number"
-                step="0.05"
-                min="0.05"
+                step="0.01"
+                min="0.01"
                 max="1"
                 className={INPUT_CLS}
                 value={form.weight}
@@ -192,6 +252,68 @@ export function WorkspaceAssessmentsTab() {
               Cancel
             </Button>
             <Button type="submit">Create</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(editing)} title="Edit assessment" onClose={() => setEditing(null)}>
+        <form onSubmit={(e) => void saveEdit(e)} className="space-y-4">
+          <Field label="Name">
+            <input
+              required
+              className={INPUT_CLS}
+              value={editForm.name}
+              onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="In-Sem Exam"
+            />
+          </Field>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Type">
+              <select
+                className={INPUT_CLS}
+                value={editForm.type}
+                onChange={(e) => setEditForm((p) => ({ ...p, type: e.target.value }))}
+              >
+                <option value="internal">In-Sem (Internal)</option>
+                <option value="end_sem">End-Sem</option>
+                <option value="assignment">Assignment</option>
+                <option value="practical">Practical</option>
+                <option value="oral">Oral</option>
+                <option value="project">Project</option>
+              </select>
+            </Field>
+            <Field label="Max marks">
+              <input
+                required
+                type="number"
+                step="any"
+                min="1"
+                max="500"
+                className={INPUT_CLS}
+                value={editForm.max_marks}
+                onChange={(e) => setEditForm((p) => ({ ...p, max_marks: e.target.value }))}
+              />
+            </Field>
+            <Field label="Weight (0–1)">
+              <input
+                required
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="1"
+                className={INPUT_CLS}
+                value={editForm.weight}
+                onChange={(e) => setEditForm((p) => ({ ...p, weight: e.target.value }))}
+              />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={savingEdit}>
+              Save changes
+            </Button>
           </div>
         </form>
       </Modal>

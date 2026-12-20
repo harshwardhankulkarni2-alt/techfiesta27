@@ -113,12 +113,11 @@ export function AppShell({
       <aside className="w-[248px] shrink-0 bg-navy text-paper flex flex-col border-r border-navy-soft">
         <div className="px-5 py-5 border-b border-white/10">
           <Link to={roleHomePath(user.role)} className="flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-full bg-maroon text-paper flex items-center justify-center font-serif font-bold text-xs tracking-wider border border-white/20"
-              aria-hidden="true"
-            >
-              PICT
-            </div>
+            <img
+              src="/logo.png"
+              alt="POORNA logo"
+              className="w-10 h-10 rounded-lg object-contain shrink-0"
+            />
             <div className="min-w-0">
               <div className="font-serif text-base font-semibold leading-tight tracking-tight text-white">
                 POORNA

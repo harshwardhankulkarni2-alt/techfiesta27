@@ -1046,20 +1046,45 @@ def update_assessment(
     row = db.get(Assessment, assessment_id)
     if row is None or row.subject_id != subject.id:
         raise AppError("NOT_FOUND", "Assessment not found.", 404)
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        setattr(row, field, value.strip() if isinstance(value, str) else value)
+    before = {
+        "name": row.name,
+        "type": row.type.value if hasattr(row.type, "value") else str(row.type),
+        "max_marks": float(row.max_marks),
+        "weight": float(row.weight),
+    }
+    updates = payload.model_dump(exclude_unset=True)
+    if updates.get("name") is not None:
+        row.name = payload.name.strip()
+    if updates.get("type") is not None and payload.type is not None:
+        row.type = payload.type
+    if updates.get("max_marks") is not None and payload.max_marks is not None:
+        row.max_marks = payload.max_marks
+    if updates.get("weight") is not None and payload.weight is not None:
+        row.weight = payload.weight
+    if "conducted_on" in updates:
+        row.conducted_on = payload.conducted_on
     write_audit_log(
         db,
         action="assessment.update",
         entity_type="assessment",
         entity_id=row.id,
         actor=current_user,
-        after={"name": row.name, "weight": float(row.weight)},
+        before=before,
+        after={
+            "name": row.name,
+            "type": row.type.value if hasattr(row.type, "value") else str(row.type),
+            "max_marks": float(row.max_marks),
+            "weight": float(row.weight),
+        },
         ip=_client_ip(request),
     )
     db.commit()
     db.refresh(row)
-    return AssessmentResponse.model_validate(row)
+    item = AssessmentResponse.model_validate(row)
+    item.question_count = db.execute(
+        select(func.count(Question.id)).where(Question.assessment_id == row.id)
+    ).scalar_one()
+    return item
 
 
 @router.get("/assessments/{assessment_id}/questions", response_model=list[QuestionResponse])

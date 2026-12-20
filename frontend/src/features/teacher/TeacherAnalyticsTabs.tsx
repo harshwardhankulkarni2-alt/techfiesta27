@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { apiRequest, ApiError, getStoredToken } from "../../api/client";
 import {
@@ -68,6 +68,8 @@ export function WorkspaceReviewTab() {
     await qc.invalidateQueries({ queryKey: ["teacher-ai-suggestions", subjectId] });
     await qc.invalidateQueries({ queryKey: ["teacher-cos", subjectId] });
     await qc.invalidateQueries({ queryKey: ["teacher-mapping", subjectId] });
+    await qc.invalidateQueries({ queryKey: ["teacher-remedial", subjectId] });
+    await qc.invalidateQueries({ queryKey: ["teacher-report", subjectId] });
     await qc.invalidateQueries({ queryKey: ["teacher-review-queue"] });
   };
 
@@ -593,6 +595,7 @@ export function WorkspaceAttainmentTab() {
 // ── Remedial Tab ──
 export function WorkspaceRemedialTab() {
   const { subjectId } = useParams<{ subjectId: string }>();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
 
@@ -627,12 +630,21 @@ export function WorkspaceRemedialTab() {
   const suggestAi = async () => {
     setSuggesting(true);
     try {
-      await apiRequest(`/teacher/subjects/${subjectId}/ai/analyze`, {
-        method: "POST",
-        body: JSON.stringify({ tasks: ["remedial"] }),
-      });
+      const resp = await apiRequest<{ suggestions: Array<{ id: string }>; source: string }>(
+        `/teacher/subjects/${subjectId}/ai/analyze`,
+        {
+          method: "POST",
+          body: JSON.stringify({ tasks: ["remedial"] }),
+        },
+      );
       await qc.invalidateQueries({ queryKey: ["teacher-ai-suggestions", subjectId] });
-      pushToast("AI remedial interventions staged in AI Review.");
+      await qc.invalidateQueries({ queryKey: ["teacher-review-queue"] });
+      if (resp.suggestions.length === 0) {
+        pushToast("No remedial suggestions were generated. Try again or add one manually.", "error");
+        return;
+      }
+      pushToast(`${resp.suggestions.length} remedial suggestion(s) staged in AI Review.`);
+      navigate(`/teacher/subjects/${subjectId}/review`);
     } catch (err) {
       pushToast(err instanceof ApiError ? err.message : "Could not generate suggestions.", "error");
     } finally {
